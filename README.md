@@ -8,7 +8,7 @@ Analysis of Vélib' station availability patterns across Paris and machine learn
 
 1. **Urban Context Availability Patterns:** Analyze how station availability signatures differ near universities, business districts, tourist landmarks, and transit hubs.
 2. **Temporal & Environmental Modulation:** Quantify how availability shifts by hour of the day, weekday vs. weekend, and weather conditions (rain, temperature, wind).
-3. **Critical State Prediction:** Predict whether a station will become "critical" (bike starvation $\le 1$ bike or dock congestion $\le 1$ dock) in the next 30–60 minutes, measuring the added predictive value of urban POIs and topography over baseline autoregressive signals.
+3. **Critical State Prediction:** Predict whether a station will be critical ($\le 1$ bike or $\le 1$ free dock) 15 minutes ahead and measure whether urban POI densities improve on current station readings, recent changes, time and weather.
 
 ---
 
@@ -132,10 +132,23 @@ python -m pip install -r requirements.txt "folium>=0.20" "shapely>=2" tzdata
 python -m src.station_map
 ```
 
-Open `reports/station_map.html` in a browser with internet access for the [Plan IGN basemap](https://cartes.gouv.fr/) and map libraries. The map uses the snapshots under `src/station_status` by default. Pass `--status-dir` if the snapshots are stored elsewhere. It reads `data/static/station_information.json` and `data/static/activity_pois.json` when available and requests the public Vélib' and OpenStreetMap feeds for any missing reference files.
+Open `reports/station_map.html` in a browser with internet access for the Plan IGN basemap and the map and chart libraries. The map uses the snapshots under `data/station` by default. Pass `--status-dir` if the snapshots are stored elsewhere. It reads `data/static/station_information.json` and `data/static/activity_pois.json` when available and requests the public Vélib' and OpenStreetMap feeds for any missing reference files. [Plan IGN](https://cartes.gouv.fr/)
 
-Circle size represents the dock capacity reported by the station registry. Click a station for its critical share across valid observations where the station was installed and allowed rentals or returns. Use the layers control to view university and college, office and commercial, or tourism and landmark density. The heat layers show mapped OpenStreetMap features and use the bounding-box centers of ways and relations.
+Circle size represents the dock capacity reported by the station registry. Click a station to open its details beside the map. The hourly line chart compares weekday and weekend mean dock occupancy across the recording period, and the heatmap shows the averages by weekday and hour. The 100% stacked bars show hourly shares of empty, almost empty, normal, almost full, and full snapshots for all days or weekdays only. These station charts use operational five-minute snapshots, rounded in UTC and grouped by Paris local hour. Occupancy averages omit snapshots with zero bikes and zero free docks. The state chart gives exact empty or full readings priority over near-empty or near-full readings, with empty taking priority when both counts are zero and almost empty taking priority when both counts are between one and three.
 
-The pie chart counts mapped stations inside each of the 20 official Paris arrondissement boundaries, with a separate slice for stations outside Paris. The boundaries come from [Paris Data](https://opendata.paris.fr/explore/dataset/arrondissements/) and can be cached as `data/static/arrondissements.geojson`.
+Use the layers control to view university and college, office and commercial, or tourism and landmark density. The heat layers show mapped OpenStreetMap features and use the bounding-box centers of ways and relations. The arrondissement layer uses boundaries that can be cached as `data/static/arrondissements.geojson`. [Paris Data](https://opendata.paris.fr/explore/dataset/arrondissements/)
 
-Choose a date and click the 15-minute chart or use the time menu. Press Play to replay the snapshots, with one interval per second at 1× speed. Playback advances to the next recorded date automatically and stops at the final snapshot. Each interval uses its first recorded snapshot in Paris local time. Occupancy is available bikes divided by available bikes plus free docks. The chart uses those totals across mapped stations with valid operational readings. Stations with all docks free are green with a black outline. The gradient uses green, lime, yellow, orange, and red at 0%, 25%, 50%, 75%, and 100% occupancy, respectively. Stations without usable readings are gray. Intervals without a snapshot appear as gaps.
+Choose a date and click the 15-minute chart or use the time menu. Press Play to replay the snapshots, with one interval per second at 1× speed. Playback advances to the next recorded date automatically and stops at the final snapshot. Each interval uses its first recorded snapshot in Paris local time. Occupancy is available bikes divided by available bikes plus free docks. The chart uses those totals across mapped stations with valid operational readings. The map and station heatmap use a shared gradient from green at 0% through yellow at 50% to red at 100% occupancy. Map markers have black outlines at 0% and 100%. Stations without usable readings are gray. Intervals without a snapshot appear as gaps.
+
+The Paris weather panel uses `weather_hourly.parquet` and `weather_daily.parquet` from `data/weather`. Pass `--weather-dir` for another directory containing those files. The shared date picker updates the daily summary and the temperature, rain, or wind chart. The time picker and playback highlight the corresponding Paris hour. Clicking an hour in the weather chart selects it on the map. Rain is the amount recorded in the preceding hour. The daily summary uses the archive's daily aggregates, whose UTC offset is fixed over the source range. Missing values appear as gaps. The data describe central Paris and are embedded in the generated HTML. [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)
+
+## 15-minute criticality models
+
+Run from the repository root to fit and evaluate both LightGBM models on the October snapshots.
+
+```sh
+python -m pip install -r requirements-modeling.txt
+python -m src.criticality_models
+```
+
+The models share the same training rows and the last six local days form the held-out test. Model B adds three OpenStreetMap densities within 500 m to Model A's station counts, 15-minute changes, time and hourly weather features. The command writes two native LightGBM models under `reports/models/` and an HTML report with overall, onset, fixed alert budget and daily test results. [Model comparison](reports/criticality_models.html)
