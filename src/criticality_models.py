@@ -117,21 +117,25 @@ def time_weather(stamps: list[datetime], weather: dict) -> np.ndarray:
     return np.asarray(features, dtype=np.float32)
 
 
-def examples(pairs, counts, time_features, densities):
+def examples(pairs, counts, time_features, context, *, add_current_flags=False):
     stations = [
         np.flatnonzero((counts[lag, :, 0] >= 0) & (counts[now, :, 0] >= 0) & (counts[target, :, 0] >= 0))
         for lag, now, target in pairs
     ]
     ends = np.cumsum([len(index) for index in stations], dtype=np.intp)
-    features = np.empty((ends[-1], len(BASE_FEATURES) + len(SPATIAL_FEATURES)), dtype=np.float32, order="F")
+    time_end = 4 + time_features.shape[1]
+    context_start = time_end + (2 if add_current_flags else 0)
+    features = np.empty((ends[-1], context_start + context.shape[1]), dtype=np.float32, order="F")
     labels = np.empty(ends[-1], dtype=np.uint8)
     start = 0
     for (lag, now, target), index, end in zip(pairs, stations, ends):
         current = counts[now, index]
         features[start:end, :2] = current
         features[start:end, 2:4] = current - counts[lag, index]
-        features[start:end, 4:len(BASE_FEATURES)] = time_features[now]
-        features[start:end, len(BASE_FEATURES):] = densities[index]
+        features[start:end, 4:time_end] = time_features[now]
+        if add_current_flags:
+            features[start:end, time_end:context_start] = current <= 1
+        features[start:end, context_start:] = context[index]
         labels[start:end] = (counts[target, index] <= 1).any(axis=1)
         start = end
     return features, labels, ends
