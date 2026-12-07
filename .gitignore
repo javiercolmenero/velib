@@ -1,3 +1,12 @@
 __pycache__/
 *.pyc
 
+# Open-Meteo request cache
+.cache*
+*.sqlite
+
+# Stray output from running the archived collector locally
+src/data/
+
+# Generated dashboard data exports (rebuild with python -m src.dashboard.export_data)
+reports/dashboard_data/

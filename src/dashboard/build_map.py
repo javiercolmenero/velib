@@ -20,10 +20,9 @@ from folium.template import Template
 from shapely.geometry import Point, shape
 from shapely.prepared import prep
 
-from .collect_velib import STATUS_URL, fetch_json
-from .velib_data import (
-    BIKES, DOCKS, OPERATIONAL, ROOT, STATIC, STATUS_COLUMNS, TOURISM, WEATHER,
-    activity_points, snapshot_time, weather_rows,
+from ..velib_data import (
+    BIKES, DOCKS, OPERATIONAL, REPORTS, STATIC, STATION, STATUS_COLUMNS, STATUS_URL, TOURISM, WEATHER,
+    activity_points, fetch_json, snapshot_time, weather_rows,
 )
 
 
@@ -347,7 +346,7 @@ def build_map(status_dir: Path, weather_dir: Path = WEATHER) -> folium.Map:
     result.fit_bounds(station_layer.get_bounds(), padding=(18, 18))
     folium.LayerControl(collapsed=False).add_to(result)
     charts = MacroElement()
-    charts._template = Template(Path(__file__).with_name("station_map_charts.html").read_text(encoding="utf-8"))
+    charts._template = Template(Path(__file__).parent / "templates" / "charts.html".read_text(encoding="utf-8"))
     charts.layer_name = station_layer.get_name()
     charts.map_name = result.get_name()
     charts.station_profiles = {station_id: profiles[station_id] for station_id in matched_ids}
@@ -370,9 +369,9 @@ def build_map(status_dir: Path, weather_dir: Path = WEATHER) -> folium.Map:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Map Vélib' station capacity and activity zones.")
-    parser.add_argument("--status-dir", type=Path, default=ROOT / "data/station")
+    parser.add_argument("--status-dir", type=Path, default=STATION)
     parser.add_argument("--weather-dir", type=Path, default=WEATHER)
-    parser.add_argument("--output", type=Path, default=ROOT / "reports/station_map.html")
+    parser.add_argument("--output", type=Path, default=REPORTS / "station_map.html")
     args = parser.parse_args()
     result = build_map(args.status_dir, args.weather_dir)
     args.output.parent.mkdir(parents=True, exist_ok=True)

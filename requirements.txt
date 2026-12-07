@@ -1,6 +1,22 @@
+# Data
 pyarrow>=16
+pandas
+numpy
+tzdata
+
+# Geospatial / dashboard
+folium>=0.20
+shapely>=2
+scipy
+
+# Modeling
+lightgbm>=4.6,<5
+scikit-learn>=1.6,<2
+joblib
+jinja2>=3.1,<4
+matplotlib>=3.8,<4
+
+# Only needed to re-run the archived weather extractor (archive/data_collection/weather_api.py)
 openmeteo-requests
 requests-cache
 retry-requests
-pandas
-

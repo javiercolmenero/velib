@@ -1,14 +1,28 @@
+import json
 from datetime import datetime, timezone
 from math import isfinite
 from pathlib import Path
+from urllib.request import Request, urlopen
 
 import pyarrow.parquet as pq
 from pyarrow.compute import field
 
 
+# Project paths (single source of truth for every section)
 ROOT = Path(__file__).resolve().parents[1]
-STATIC = ROOT / "data/static"
-WEATHER = ROOT / "data/weather"
+DATA = ROOT / "data"
+STATIC = DATA / "static"
+STATION = DATA / "station"
+WEATHER = DATA / "weather"
+REPORTS = ROOT / "reports"
+
+# Public Vélib' GBFS feeds (used only to re-download missing static reference files)
+STATUS_URL = (
+    "https://velib-metropole-opendata.smovengo.cloud/opendata/"
+    "Velib_Metropole/station_status.json"
+)
+USER_AGENT = "Mozilla/5.0 velib-project/0.1"
+
 BIKES = "num_bikes_available"
 DOCKS = "num_docks_available"
 STATUS_COLUMNS = ["station_id", BIKES, DOCKS]
@@ -20,6 +34,12 @@ OPERATIONAL = (
     & (field(DOCKS) >= 0)
 )
 TOURISM = ("attraction", "museum", "gallery", "viewpoint", "zoo", "theme_park")
+
+
+def fetch_json(url: str, timeout: int) -> dict:
+    request = Request(url, headers={"Accept": "application/json", "User-Agent": USER_AGENT})
+    with urlopen(request, timeout=timeout) as response:
+        return json.load(response)
 
 
 def snapshot_time(path: Path) -> datetime:

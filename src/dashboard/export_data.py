@@ -10,8 +10,8 @@ from pyarrow.parquet import ParquetFile
 from scipy.spatial import cKDTree
 from shapely.geometry import Point, mapping, shape
 
-from .velib_data import (
-    BIKES, DOCKS, OPERATIONAL, ROOT, STATIC, STATUS_COLUMNS, WEATHER,
+from ..velib_data import (
+    BIKES, DOCKS, OPERATIONAL, REPORTS, STATIC, STATION, STATUS_COLUMNS, WEATHER,
     activity_points, snapshot_time, weather_rows,
 )
 
@@ -22,13 +22,13 @@ PARIS = ZoneInfo("Europe/Paris")
 INTERVAL = timedelta(minutes=15)
 WEATHER_COLUMNS = ("temperature_2m", "rain", "wind_speed_10m")
 READ_COLUMNS = [*STATUS_COLUMNS, "is_installed", "is_renting", "is_returning"]
-OUTPUT = ROOT / "deliverable2" / "data"
+OUTPUT = REPORTS / "dashboard_data"
 
 
 def snapshots():
     first = {}
     total = 0
-    for path in (ROOT / "data/station").glob("date=*/station_status_*.parquet"):
+    for path in STATION.glob("date=*/station_status_*.parquet"):
         captured = snapshot_time(path)
         if not START <= captured.astimezone(PARIS).date() < END:
             continue

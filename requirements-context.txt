@@ -1,2 +1,0 @@
--r requirements-modeling.txt
-matplotlib>=3.8,<4
