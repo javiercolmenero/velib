@@ -21,18 +21,11 @@ html, body {
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 20px;
+  justify-content: center;
   padding: 0 16px;
   background: #17273a;
   color: #fff;
   border-bottom: 1px solid #0f1b29;
-}
-
-.app-brand {
-  font-weight: 650;
-  font-size: 14px;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
 }
 
 .app-tabs {
