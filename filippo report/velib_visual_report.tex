@@ -1,0 +1,94 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[left=17mm,right=17mm,top=17mm,bottom=19mm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\definecolor{ink}{HTML}{172B39}
+\definecolor{muted}{HTML}{4F626D}
+\definecolor{teal}{HTML}{087A72}
+\definecolor{line}{HTML}{DCE6E8}
+\definecolor{pale}{HTML}{EFF6F5}
+\hypersetup{colorlinks=true,urlcolor=teal,pdftitle={Can the neighbourhood help predict a Vélib shortage?},pdflang={en}}
+\graphicspath{{figures/}}
+\input{numbers.tex}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\setlength{\emergencystretch}{2em}
+\setlength{\fboxsep}{8pt}
+\renewcommand{\baselinestretch}{1.08}
+\makeatletter
+\def\ps@velib{\let\@oddhead\@empty\def\@oddfoot{\small\sffamily\color{muted} VÉLIB' IN PARIS\hfill OCTOBER 2026\hfill\thepage}}
+\makeatother
+\pagestyle{velib}
+\newcommand{\kicker}[1]{{\sffamily\bfseries\small\color{teal}#1\par}\vspace{2pt}}
+\newcommand{\headline}[1]{{\sffamily\bfseries\fontsize{29}{33}\selectfont\raggedright #1\par}\vspace{4pt}}
+\newcommand{\subhead}[1]{{\sffamily\bfseries\large #1\par}}
+\newcommand{\captiontext}[1]{{\sffamily\small\color{muted}#1\par}}
+\newcommand{\separator}{\par\smallskip{\color{line}\hrule}\smallskip}
+\newcommand{\stat}[2]{\begin{minipage}[t]{0.29\linewidth}\sffamily
+  {\bfseries\fontsize{22}{24}\selectfont\color{teal}#1\par}\vspace{2pt}
+  {\small\color{muted}#2\par}\end{minipage}}
+
+\begin{document}
+\color{ink}
+\raggedright
+\kicker{BIKE SHARE IN PARIS}
+\headline{Can the neighbourhood help predict a Vélib' shortage?}
+{\large We tested whether knowing the type of area around a station helps forecast a shortage of bikes or free docks 15 minutes ahead. Choosing a tree-based model made more difference than adding the city segment.\par}
+
+\vspace{6pt}
+\noindent\colorbox{pale}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\centering
+\stat{\StationCount}{Observed stations}
+\stat{\TestMillions\,M}{Test forecasts}
+\stat{15 min}{Forecast lead time}}}
+\vspace{11pt}
+
+\subhead{Five types of station surroundings}
+\includegraphics[width=\linewidth]{station_segments.pdf}\par
+\captiontext{Each dot is an observed Vélib' station. Thin outlines show the 20 Paris arrondissements. Stations in surrounding municipalities are classified by the same rule. Map data \copyright\ \href{https://www.openstreetmap.org/copyright}{OpenStreetMap contributors}. Boundaries from \href{https://opendata.paris.fr/explore/dataset/arrondissements/information/}{Paris Data}.}
+\separator
+
+We counted mapped universities and colleges, offices and commercial areas, and tourist sites within 500 metres of each station. A count was high when it reached the top-quartile cutoff for its category. Stations with two or more high counts were classified as mixed.
+
+\textbf{A} uses Vélib' station readings, their time stamps and weather. \textbf{B} uses those same inputs plus the station's group. During the test, among readings with at least two bikes and two free docks, 4.30\% turned critical in mixed areas, compared with 2.93\% in areas with no high concentration of mapped activity.
+
+\newpage
+\kicker{FORECAST ACCURACY}
+\headline{The harder test is spotting a new shortage}
+We trained on 1--25 October 2026 and tested on 26--31 October. A future reading was \textbf{critical} if the station had at most one bike or at most one free dock. The outcome was critical in \TestRate\% of test rows. Among those critical outcomes, \PersistentShare\% were already critical when the prediction was made.
+
+\vspace{6pt}
+\noindent\colorbox{pale}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\sffamily
+\textbf{The early-warning test.} We examined \OnsetRows\ station readings where both counts were above one at prediction time. Of these, \OnsetCount\ (\OnsetRate\%) were critical 15 minutes later.}}
+\vspace{8pt}
+
+\subhead{Average precision on the held-out days}
+\includegraphics[width=\linewidth]{average_precision.pdf}\par
+\captiontext{Higher is better. Average precision summarizes how well high scores prioritize future critical readings across alert thresholds. The dashed marker gives the event prevalence, which is the average precision of a constant score. The two panels use different scales.}
+\separator
+
+We compared \textbf{logistic regression}, which assigns an additive score to the inputs, a \textbf{decision tree}, which learns a set of branching rules, and \textbf{LightGBM}, which combines many small trees. Each pair used the same training examples, target and model settings.
+
+LightGBM had the highest early-warning average precision, at \LgbmOnsetA\% with the base inputs and \LgbmOnsetB\% with the city segment. The largest gain from adding the segment was 0.30 percentage points, for the decision tree. A simple ranking by the smaller of the two current counts scored 18.56\% on the same task, above both logistic regressions and below all four tree-based fits.
+
+\captiontext{Source \href{https://transport.data.gouv.fr/datasets/velib-velos-et-bornes-disponibilite-temps-reel}{Vélib' Métropole station feed}, project archive of five-minute snapshots, and the \href{https://open-meteo.com/en/docs/historical-weather-api}{Open-Meteo Historical Weather API}.}
+
+\newpage
+\kicker{ALERTS AND CONSISTENCY}
+\headline{What changes when only 1\% of stations can be flagged?}
+At each snapshot, we ranked stations that still had at least two bikes and two free docks. We allocated alerts to roughly the top 1\% of candidates. This gave each model the same \AlertCount\ alerts across the six days.
+
+\includegraphics[width=\linewidth]{alert_precision.pdf}\par
+\captiontext{An alert was correct when the station was critical 15 minutes later. The reference ranks stations by the smaller of their two current counts. The budget is applied per snapshot and rounded down, with at least one alert when candidates are available.}
+LightGBM had the highest alert precision at \LgbmAlertA\% for A and \LgbmAlertB\% for B (\LgbmExtraHits\ correct alerts at the same budget). LightGBM B caught \LgbmRecall\% of eligible new critical readings. Adding the segment raised alert precision for both tree-based models and lowered it for logistic regression.
+\separator
+
+\subhead{How the segmentation effect varied by day}
+\includegraphics[width=\linewidth]{daily_deltas.pdf}\par
+\captiontext{Difference in early-warning average precision between B and A, in percentage points. Values above zero favour B. The last day ends at 15:07 Paris time.}
+
+The segment improved early-warning average precision on four of six test days for LightGBM and five for the decision tree. The comparison covers familiar stations over six days in October and uses retrospective city-wide weather and a map extract from November. A live evaluation would need as-issued weather and additional weeks to assess stability.
+
+\end{document}
