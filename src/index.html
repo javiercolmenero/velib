@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vélib’ Paris — Spatio-Temporal Analysis</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="dashboard/css/dashboard.css">
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/python-visualization/folium@main/folium/templates/leaflet_heat.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="app-nav" role="banner">
+    <span class="app-brand">Vélib’ Paris · Oct 2026</span>
+    <nav class="app-tabs" role="tablist" aria-label="App sections">
+      <button class="app-tab is-active" type="button" role="tab" aria-selected="true" data-section="dashboard">Dashboard</button>
+      <button class="app-tab" type="button" role="tab" aria-selected="false" data-section="eda">EDA</button>
+      <button class="app-tab" type="button" role="tab" aria-selected="false" data-section="modeling">Modeling</button>
+    </nav>
+  </header>
+
+  <main id="section-dashboard" class="app-section" role="tabpanel">
+    <div id="velib-map" class="velib-map" aria-label="Paris Vélib' station map"></div>
+
+    <section class="velib-analysis" aria-label="Station and weather charts" tabindex="0">
+      <div class="velib-panel">
+        <div class="velib-heading">
+          <h2>15-minute dock occupancy</h2>
+          <div class="velib-controls">
+            <label>Date <select id="velib-date"></select></label>
+            <label>Time <select id="velib-time"></select></label>
+            <button id="velib-play" type="button">Play</button>
+            <label>Speed <select id="velib-speed" aria-label="Playback speed">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select></label>
+          </div>
+        </div>
+        <div class="velib-plot">
+          <canvas id="velib-occupancy" role="img" aria-label="Dock occupancy every 15 minutes in Paris local time. Click a time to recolor stations."></canvas>
+        </div>
+        <div class="velib-states">
+          <div class="velib-scale" aria-label="Dock occupancy color scale">
+            <span class="velib-swatch velib-outlined" id="velib-swatch-empty" style="--state-color:#0b7a3b">0% · All docks free</span>
+            <span class="velib-gradient" aria-hidden="true"></span>
+            <span class="velib-swatch velib-outlined" id="velib-swatch-full" style="--state-color:#e63946">100% · Full</span>
+          </div>
+          <span class="velib-swatch" id="velib-swatch-none" style="--state-color:#707d8b">No reading</span>
+          <output id="velib-selection" aria-live="polite">Loading dashboard data…</output>
+        </div>
+      </div>
+
+      <div class="velib-panel velib-weather-panel">
+        <div class="velib-heading">
+          <h2>Paris weather</h2>
+          <div class="velib-controls">
+            <label>Metric <select id="velib-weather-metric">
+              <option value="temperature_2m">Temperature</option>
+              <option value="rain">Rain</option>
+              <option value="wind_speed_10m">Wind</option>
+            </select></label>
+          </div>
+          <a class="velib-weather-source" href="https://open-meteo.com/en/docs/historical-weather-api" target="_blank" rel="noopener">Open-Meteo</a>
+        </div>
+        <p class="velib-weather-context" id="velib-weather-day"></p>
+        <div class="velib-plot">
+          <canvas id="velib-weather" role="img" aria-label="Hourly weather in Paris local time. Click an hour to select it on the station map."></canvas>
+          <p class="velib-weather-context" id="velib-weather-empty" hidden>No hourly data for this metric and date.</p>
+        </div>
+        <output class="velib-weather-context" id="velib-weather-selection" aria-live="polite"></output>
+      </div>
+    </section>
+
+    <aside class="velib-station" id="velib-station" aria-labelledby="velib-station-name" hidden>
+      <header>
+        <h2 id="velib-station-name" data-station-field="name"></h2>
+        <button id="velib-station-close" type="button" aria-label="Close station details">×</button>
+      </header>
+      <dl class="velib-station-details">
+        <div><dt>Station code</dt><dd data-station-field="code"></dd></div>
+        <div><dt>Arrondissement</dt><dd data-station-field="arrondissement"></dd></div>
+        <div><dt>Dock capacity</dt><dd data-station-field="capacity"></dd></div>
+        <div><dt>Critical share</dt><dd data-station-field="critical"></dd></div>
+        <div><dt>Valid snapshots</dt><dd data-station-field="samples"></dd></div>
+        <div><dt>Selected time</dt><dd id="velib-station-time"></dd></div>
+      </dl>
+
+      <h3>Hourly dock occupancy</h3>
+      <p class="velib-station-context"><span data-profile-dates></span> · Mean occupancy in Paris time</p>
+      <div class="velib-station-plot">
+        <canvas id="velib-station-hourly" role="img" aria-label="Mean hourly occupancy on weekdays and weekends"></canvas>
+        <p class="velib-station-context velib-station-empty" id="velib-station-empty" hidden>No occupancy readings.</p>
+      </div>
+
+      <h3>Station state by hour</h3>
+      <div class="velib-station-context velib-controls">
+        <label>Days <select id="velib-station-state-period">
+          <option value="all">All days</option>
+          <option value="weekdays">Weekdays</option>
+        </select></label>
+        <span>Share of snapshots · Paris time</span>
+      </div>
+      <div class="velib-station-plot">
+        <canvas id="velib-station-states" role="img" aria-label="Hourly shares of five station states"></canvas>
+        <p class="velib-station-context velib-station-empty" id="velib-state-empty" hidden>No snapshots for these days.</p>
+      </div>
+      <div class="velib-states velib-state-key" id="velib-state-key" aria-label="Station states"></div>
+
+      <h3>Occupancy by weekday and hour</h3>
+      <p class="velib-station-context"><span data-profile-dates></span> · Paris time</p>
+      <table class="velib-station-heatmap" id="velib-station-heatmap" aria-label="Average dock occupancy by weekday and Paris hour"></table>
+      <p class="velib-station-context" id="velib-station-cell" aria-live="polite">Select a square to see its average.</p>
+      <div class="velib-states" aria-label="Heatmap color scale">
+        <span class="velib-scale">0% <span class="velib-gradient" aria-hidden="true"></span> 100%</span>
+        <span class="velib-swatch" id="velib-swatch-heatmap-none" style="--state-color:#707d8b">No reading</span>
+      </div>
+    </aside>
+  </main>
+
+  <main id="section-eda" class="app-section app-placeholder" role="tabpanel" hidden>
+    <div class="placeholder-card">
+      <h1>Exploratory Data Analysis</h1>
+      <p>Modules for this section will live in <code>src/eda/</code>.</p>
+    </div>
+  </main>
+
+  <main id="section-modeling" class="app-section app-placeholder" role="tabpanel" hidden>
+    <div class="placeholder-card">
+      <h1>Criticality Modeling</h1>
+      <p>Modules for this section will live in <code>src/modeling/</code>.</p>
+    </div>
+  </main>
+
+  <script type="module" src="js/nav.js"></script>
+  <script type="module" src="dashboard/js/main.js"></script>
+</body>
+</html>

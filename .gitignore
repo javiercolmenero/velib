@@ -8,5 +8,5 @@ __pycache__/
 # Stray output from running the archived collector locally
 src/data/
 
-# Generated dashboard data exports (rebuild with python -m src.dashboard.export_data)
-reports/dashboard_data/
+# Generated section JSON data (e.g. src/dashboard/data/, rebuild with export scripts)
+src/*/data/

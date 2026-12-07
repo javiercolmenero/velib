@@ -27,9 +27,13 @@ velib/
 │   ├── weather/              # weather_hourly.parquet, weather_daily.parquet (Open-Meteo)
 │   └── static/               # station_information.json, activity_pois.json, arrondissements.geojson
 ├── src/
+│   ├── serve.py              # launches the web app locally (python3 src/serve.py)
 │   ├── velib_data.py         # shared paths and loaders used by every section
+│   ├── index.html            # main app shell (navigation between Dashboard, EDA, Modeling)
+│   ├── css/                  # shared app shell styles
+│   ├── js/                   # top-level section navigation
+│   ├── dashboard/            # interactive station map (exporter, css, js, generated data)
 │   ├── eda/                  # exploratory data analysis
-│   ├── dashboard/            # interactive station map
 │   └── modeling/             # criticality models
 ├── reports/                  # final report material and generated outputs
 └── archive/
@@ -58,11 +62,11 @@ don't need to re-run them.
 
 ## Setup
 
+Run commands from the repository root:
+
 ```sh
 python -m pip install -r requirements.txt
 ```
-
-Run every command from the repository root, as a module (`python -m ...`).
 
 ## Sections
 
@@ -73,15 +77,47 @@ Current exploratory write-up: [`reports/exploratory_summary_latex.pdf`](reports/
 
 ### Dashboard (`src/dashboard/`)
 
-```sh
-python -m src.dashboard.build_map      # -> reports/station_map.html
-python -m src.dashboard.export_data    # -> reports/dashboard_data/ (geography.json, observations.npz)
+Each section owns its own exporter, styles, scripts, and generated JSON data,
+while the app shell (`src/index.html`) and server (`src/serve.py`) live at the
+top level of `src/`:
+
+```text
+src/
+├── serve.py                  # local HTTP server for the whole app
+├── index.html                # multi-section app shell (Dashboard | EDA | Modeling)
+├── css/style.css             # shared shell & nav styles
+├── js/nav.js                 # section tab switching
+└── dashboard/
+    ├── export_data.py        # reads data/ -> writes src/dashboard/data/*.json
+    ├── css/dashboard.css     # dashboard-specific styles
+    └── js/
+        ├── config.js         # shared constants & helpers
+        ├── map.js            # Leaflet map, Plan IGN tiles, arrondissements, heatmaps, stations
+        ├── charts.js         # 15-minute occupancy & hourly weather charts (Chart.js)
+        ├── station_panel.js  # station detail drawer, hourly/state charts & heatmap
+        ├── playback.js       # date/time controls, on-demand daily JSON loader, playback loop
+        └── main.js           # dashboard entrypoint
 ```
 
-Open `reports/station_map.html` in a browser with internet access. The Plan IGN
-basemap and the map and chart libraries load from CDNs. `--status-dir` and
-`--weather-dir` override the default data folders. Missing static reference
-files are downloaded from the public Vélib' and OpenStreetMap feeds.
+#### Running the app
+
+1. **First time only** (or after updating files under `data/`), export the dashboard JSON data into `src/dashboard/data/`:
+   ```sh
+   python3 src/dashboard/export_data.py
+   ```
+2. **Every time you want to view the app**, start the local server from the repo root:
+   ```sh
+   python3 src/serve.py
+   ```
+   This starts a local HTTP server at `http://127.0.0.1:8000/` and opens the app in your browser automatically. Press `Ctrl+C` in the terminal to stop it.
+
+*(Module syntax also works: `python -m src.dashboard.export_data` and `python -m src.serve`.)*
+
+> **Why a local server?** Because the modular front end uses ES modules and `fetch()` to load `data/*.json` on demand, browsers block opening `src/index.html` directly via `file://`.
+
+An internet connection is needed for the Plan IGN basemap and the Leaflet /
+Chart.js CDN libraries. `--status-dir`, `--weather-dir`, and `--output` can be
+passed to `export_data.py`, and `--port` / `--no-open` to `serve.py`.
 
 - **Stations:** circle size is the dock capacity. Click a station to open its
   details: a weekday vs. weekend hourly occupancy profile, a weekday×hour heatmap,
@@ -93,12 +129,10 @@ files are downloaded from the public Vélib' and OpenStreetMap feeds.
 - **Playback:** pick a date and a 15-minute interval, or press Play (one interval
   per second at 1×). Occupancy = bikes / (bikes + free docks). Colours go from green
   (0%) through yellow (50%) to red (100%). Stations without a usable reading are gray.
+  Daily snapshot slices are fetched on demand (`data/days/YYYY-MM-DD.json`) and
+  cached in memory.
 - **Weather:** the daily summary and the hourly temperature/rain/wind chart are
   synced with the date and time pickers.
-
-The dashboard is currently a single generated HTML file. The plan is to split it
-into `export_data.py` (JSON) plus a modular front end (`app/index.html`, `css/`,
-`js/`).
 
 ### Modeling (`src/modeling/`)
 
