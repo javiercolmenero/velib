@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vélib EDA: 5 figures</title>
+<meta name="claude:search" content="Exploratory data analysis report with five figures on Paris Vélib' stations in October 2026: station types, maps of empty and full stations, commuter flows, the effect of rain and the probability of a critical state 15 minutes ahead. A white report-style page with one figure per section and a short commentary under each.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: graphics desk of a good newspaper, calm and factual
+   IDEA: a printed EDA chapter of the final report
+   PICTURE: the five figures themselves, full width
+   COLOUR and TYPE: white page, black ink, blue/red from the charts; Figtree
+   LAYOUT: single column, finding as heading, figure, then "what it shows / why it matters" */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#191919,#ececec);--ink2:light-dark(#5d5d5d,#a4a4a4);--line:light-dark(#e7e7e7,#2c2f33);--chip:light-dark(#f3f6fb,#1c2128);--blue:#257de0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(24px,4vw,56px) max(4vw,16px)}
+header h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;font-weight:800;margin:0 0 14px;text-wrap:balance;max-width:20ch}
+header p{color:var(--ink2);max-width:68ch;margin:0}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:28px 0 8px}
+.key{background:var(--chip);border-radius:10px;padding:14px 16px}
+.key b{display:block;font-size:28px;line-height:1.1;font-weight:800}
+.key span{color:var(--ink2);font-size:14px}
+.scroll{display:flex;gap:8px;overflow-x:auto;margin:22px 0 0;padding-bottom:4px}
+.scroll a{flex:none;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px}
+.scroll a:hover,.scroll a:focus-visible{border-color:var(--blue);outline:none}
+section{border-top:1px solid var(--line);padding-top:36px;margin-top:40px}
+section h2{font-size:clamp(22px,2.6vw,30px);line-height:1.15;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.rq{color:var(--ink2);font-size:14px;margin:0 0 18px}
+figure{margin:0;background:#fff;border-radius:10px;padding:clamp(6px,1.2vw,16px);border:1px solid var(--line)}
+figure img{display:block;width:100%;height:auto}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 36px;margin-top:18px}
+.notes h3{font-size:14px;font-weight:600;color:var(--ink2);margin:0 0 4px}
+.notes p{margin:0;max-width:62ch}
+footer{border-top:1px solid var(--line);margin-top:48px;padding-top:20px;color:var(--ink2);font-size:14px}
+code{font-size:14px;background:var(--chip);padding:2px 6px;border-radius:5px;overflow-wrap:anywhere}
+html{scroll-padding-top:24px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Vélib', October 2026: five figures for the EDA</h1>
+  <p>Built from all the collected data: 12.8 million readings from 1,507 stations, one every 5 minutes from 1 to 31 October, plus hourly weather. Each figure answers one of the three research questions.</p>
+  <div class="keys">
+    <div class="key"><b>11%</b><span>of stations are empty (≤ 1 bike) at any given moment; 6% are full</span></div>
+    <div class="key"><b>19%</b><span>of stations empty at the peak, Monday at 9am</span></div>
+    <div class="key"><b>−18%</b><span>activity in light rain, at the same time of day</span></div>
+    <div class="key"><b>81%</b><span>of empty stations are still empty 15 minutes later</span></div>
+  </div>
+  <nav class="scroll" aria-label="Sections">
+    <a href="#types">1 · Station types</a><a href="#empty-full">2 · Empty and full</a><a href="#flows">3 · Flows</a><a href="#rain">4 · Rain</a><a href="#baseline">5 · Model baseline</a>
+  </nav>
+</header>
+
+<section id="types">
+  <h2>1 · Stations sort themselves into three neighbourhood types</h2>
+  <p class="rq">RQ1: urban context</p>
+  <figure><img src="1_station_types.png" alt="Mean hourly occupancy curves of the three station clusters and a map of Paris with stations coloured by cluster"></figure>
+  <div class="notes">
+    <div><h3>What it shows</h3><p>K-means groups stations using only the shape of their daily curve. It finds 495 "residential" stations that empty around 8am, 288 "work/study" stations that fill up to 75% during the morning, and 724 with a flat profile.</p></div>
+    <div><h3>Why it matters</h3><p>The "work/study" stations sit in the centre-west and have more offices, universities and tourist sites nearby (21 offices within 300 m vs. 14). Urban context leaves a clear mark in the data, which answers RQ1.</p></div>
+  </div>
+</section>
+
+<section id="empty-full">
+  <h2>2 · Bike presence and absence: the north-east runs out of bikes, the south-west out of docks</h2>
+  <p class="rq">RQ1 and RQ2: where and when</p>
+  <figure><img src="2_empty_full_map.png" alt="Map of stations coloured from blue (often full) to red (often empty), and two day-by-hour heatmaps of the share of empty and full stations"></figure>
+  <div class="notes">
+    <div><h3>What it shows</h3><p>On the map, red (often empty) clusters on the hills of the north and east, and blue (often full) in the south-west and along the Seine. The heatmaps show empty stations rising from 8am on weekdays and on Saturday afternoon.</p></div>
+    <div><h3>Why it matters</h3><p>This is the "average bike presence/absence" view. It shows where and when a rider gets stranded, and points to the areas where the model most needs to perform.</p></div>
+  </div>
+</section>
+
+<section id="flows">
+  <h2>3 · The breathing city: bikes flow to the centre in the morning and back in the evening</h2>
+  <p class="rq">RQ1 and RQ2: commuting</p>
+  <figure><img src="3_commuter_flows.png" alt="Two side-by-side maps, morning and evening, with blue circles for stations that gain bikes and red circles for stations that lose them"></figure>
+  <div class="notes">
+    <div><h3>What it shows</h3><p>From 7 to 10am, stations in the centre-west gain bikes (blue) while outer stations lose them (red). From 5 to 8pm the two maps flip almost perfectly.</p></div>
+    <div><h3>Why it matters</h3><p>This shows bike movement, not just occupancy. Jumps of 8 or more bikes in 5 minutes (rebalancing trucks) are excluded, so the flow mostly reflects riders. It is a net balance, so it underestimates the real number of trips.</p></div>
+  </div>
+</section>
+
+<section id="rain">
+  <h2>4 · Rain reduces bike use, even at the same time of day</h2>
+  <p class="rq">RQ2: time and weather</p>
+  <figure><img src="4_rain_effect.png" alt="Left: weekday hourly movement profile for dry and rainy hours. Right: bars of the rain effect with confidence intervals"></figure>
+  <div class="notes">
+    <div><h3>What it shows</h3><p>Each hour is compared with a typical dry hour on the same day type and at the same time. In light rain, activity drops by 18% (95% CI roughly −12% to −24%, 28 hours). In heavy rain it drops by about 62%, but over only 8 hours.</p></div>
+    <div><h3>Why it matters</h3><p>A simple "rain vs. no rain" comparison would be biased by the time of day; this method corrects for it. The heavy-rain estimate is only indicative, and the report should say so.</p></div>
+  </div>
+</section>
+
+<section id="baseline">
+  <h2>5 · The baseline for the model: the current state already predicts a lot</h2>
+  <p class="rq">RQ3: criticality 15 minutes ahead</p>
+  <figure><img src="5_critical_in_15min.png" alt="Two line charts of the probability of being critical in 15 minutes as a function of bikes or free docks available now, by time band"></figure>
+  <div class="notes">
+    <div><h3>What it shows</h3><p>An empty station is still empty 15 minutes later in 81% of cases, a full one in 82%. With 2 bikes the risk is 22%; with 5 bikes it is close to zero. During rush hours the risk falls more slowly.</p></div>
+    <div><h3>Why it matters</h3><p>These curves are the minimum model. LightGBM has to do better, especially between 2 and 5 bikes, where uncertainty is highest. If it does so by adding urban context, RQ3 has its answer.</p></div>
+  </div>
+</section>
+
+<footer>
+  Data: Vélib' GBFS, Open-Meteo, OpenStreetMap, Paris Open Data. 1 and 31 October (partial days) are excluded from daily averages. To regenerate the figures from the repository root: <code>python -m src.eda.key_figures</code>
+</footer>
+</div>
+</body>
+</html>
