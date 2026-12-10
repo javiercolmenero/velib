@@ -3,14 +3,29 @@
 from __future__ import annotations
 
 import argparse
-from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 import sys
 import webbrowser
 
 
 SRC_DIR = Path(__file__).resolve().parent
+REPORTS_DIR = SRC_DIR.parent / "reports"
+
+
+class AppRequestHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(SRC_DIR), **kwargs)
+
+    def translate_path(self, path: str) -> str:
+        clean_path = unquote(urlsplit(path).path)
+        if clean_path.startswith("/reports/"):
+            rel = clean_path.removeprefix("/reports/").lstrip("/")
+            candidate = (REPORTS_DIR / rel).resolve()
+            if candidate.is_relative_to(REPORTS_DIR.resolve()):
+                return str(candidate)
+        return super().translate_path(path)
 
 
 def main() -> None:
@@ -29,8 +44,7 @@ def main() -> None:
         )
         raise SystemExit(1)
 
-    handler = partial(SimpleHTTPRequestHandler, directory=str(SRC_DIR))
-    server = ThreadingHTTPServer((args.host, args.port), handler)
+    server = ThreadingHTTPServer((args.host, args.port), AppRequestHandler)
     url = f"http://{args.host}:{args.port}/"
     print(f"Serving Vélib' app at {url} (Ctrl+C to stop)")
     if not args.no_open:
